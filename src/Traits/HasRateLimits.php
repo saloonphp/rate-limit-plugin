@@ -10,6 +10,7 @@ use Saloon\Http\Response;
 use Saloon\Enums\PipeOrder;
 use Saloon\Http\PendingRequest;
 use Saloon\RateLimitPlugin\Limit;
+use Saloon\Http\Faking\MockResponse;
 use Saloon\RateLimitPlugin\Helpers\LimitHelper;
 use Saloon\RateLimitPlugin\Contracts\RateLimitStore;
 use Saloon\RateLimitPlugin\Helpers\RetryAfterHelper;
@@ -47,6 +48,12 @@ trait HasRateLimits
         // the request from being processed.
 
         $pendingRequest->middleware()->onRequest(function (PendingRequest $pendingRequest): void {
+            $fakeResponse = $pendingRequest->getFakeResponse();
+
+            if ($fakeResponse !== null && ! $fakeResponse instanceof MockResponse) {
+                return;
+            }
+
             $limit = $this->getExceededLimit();
 
             if ($limit instanceof Limit) {
@@ -55,6 +62,10 @@ trait HasRateLimits
         });
 
         $pendingRequest->middleware()->onResponse(function (Response $response): Response {
+            if ($response->getPendingRequest()->hasFakeResponse() && ! $response->isMocked()) {
+                return $response;
+            }
+
             $limitThatWasExceeded = null;
             $store = $this->rateLimitStore();
 
@@ -92,15 +103,18 @@ trait HasRateLimits
             // place. We should make sure to throw the exception here.
 
             if (isset($limitThatWasExceeded)) {
-                if (! $limit->getShouldSleep()) {
+                if (! $limitThatWasExceeded->getShouldSleep()) {
                     $this->throwLimitException($limitThatWasExceeded);
                 }
 
                 // When the limit has been instructed to sleep() we will make the request
                 // again, which will trigger the request middleware to sleep, and then
                 // hopefully get a successful response afterward.
+                //
+                // Always delegate to the connector: send() exists on Connector but not on Request
+                // (see saloonphp/saloon#532).
 
-                return $this->send($response->getRequest());
+                return $response->getConnector()->send($response->getRequest());
             }
 
             return $response;

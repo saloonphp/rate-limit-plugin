@@ -130,8 +130,10 @@ class Limit
 
         $this->hits = $this->allow;
 
-        if (isset($releaseInSeconds)) {
-            $interval = DateInterval::createFromDateString($releaseInSeconds . ' seconds');
+        $seconds = $releaseInSeconds ?? $this->releaseInSeconds;
+
+        if ($seconds > 0) {
+            $interval = DateInterval::createFromDateString($seconds . ' seconds');
 
             if ($interval === false) {
                 return;
@@ -370,7 +372,7 @@ class Limit
         $successful = $store->set(
             key: $this->getName(),
             value: json_encode($data, JSON_THROW_ON_ERROR),
-            ttl: $this->getRemainingSeconds(),
+            ttl: max($this->getRemainingSeconds(), 1),
         );
 
         if ($successful === false) {
