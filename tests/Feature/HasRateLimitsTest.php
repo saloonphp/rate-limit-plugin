@@ -315,6 +315,22 @@ test('you can customise the 429 error detection to sleep instead', function () {
     expect(time())->toBeGreaterThanOrEqual($startTime + 5);
 });
 
+test('the retry after a sleep uses the mock client passed to send', function () {
+    $store = new MemoryStore;
+    $connector = new SleepTooManyRequestsConnector($store, []);
+
+    $mockClient = new MockClient([
+        MockResponse::make(['status' => 'Too Many Requests'], 429),
+        MockResponse::make(['name' => 'Jon'], 200),
+    ]);
+
+    $response = $connector->send(new UserRequest, $mockClient);
+
+    expect($response->json())->toBe(['name' => 'Jon']);
+
+    $mockClient->assertSentCount(2);
+});
+
 test('the rate limiter can be used on a request', function () {
     $store = new MemoryStore;
 

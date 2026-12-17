@@ -114,7 +114,7 @@ trait HasRateLimits
                 // Always delegate to the connector: send() exists on Connector but not on Request
                 // (see saloonphp/saloon#532).
 
-                return $response->getConnector()->send($response->getRequest());
+                return $response->getConnector()->send($response->getRequest(), $response->getPendingRequest()->getMockClient());
             }
 
             return $response;
